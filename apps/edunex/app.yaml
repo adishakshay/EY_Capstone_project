@@ -1,0 +1,44 @@
+# EDUNEX — Databricks App manifest (source root).
+# The FastAPI backend runs from backend/ (gunicorn --chdir) and serves the
+# pre-built React bundle from frontend/dist. Secrets are granted to the app
+# service principal as app RESOURCES (see app creation) and injected below
+# via valueFrom. OAuth M2M credentials (DATABRICKS_CLIENT_ID/SECRET) are
+# injected automatically by the platform.
+
+command:
+  - gunicorn
+  - --chdir
+  - backend
+  - app.main:app
+  - --bind
+  - 0.0.0.0:8000
+  - --worker-class
+  - uvicorn.workers.UvicornWorker
+  - --workers
+  - "2"
+  - --timeout
+  - "240"
+
+env:
+  - name: DB_HTTP_PATH
+    value: /sql/1.0/warehouses/6fa388fc8e21cbbd
+  - name: EDUNEX_CATALOG
+    value: smart_education
+  - name: EDUNEX_SCHEMA
+    value: education
+  - name: EDUNEX_PIPELINE_JOB_ID
+    value: "225832331241335"
+  - name: EDUNEX_RAG_INDEX
+    value: rag_catalog.documents.document_index
+  - name: EDUNEX_GENIE_SPACE_ID
+    value: 01f1fab032e01b808cc4eaaa16ce53fc
+  - name: EDUNEX_GEMINI_MODEL
+    value: gemini-3.5-flash-lite
+  - name: EDUNEX_SERVE_STATIC
+    value: "true"
+  - name: JWT_EXPIRE_MINUTES
+    value: "480"
+  - name: JWT_SECRET
+    valueFrom: jwt-secret
+  - name: GEMINI_API_KEY
+    valueFrom: gemini-api-key

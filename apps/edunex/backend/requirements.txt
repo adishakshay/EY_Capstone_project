@@ -1,0 +1,14 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+databricks-sql-connector==3.7.0
+databricks-sdk==0.48.0
+requests==2.32.3
+PyJWT==2.10.1
+bcrypt==4.2.1
+python-multipart==0.0.20
+google-genai==1.7.0
+databricks-ai-search==0.85
+
+# Local development / testing only
+pytest==8.3.4
+python-dotenv==1.0.1

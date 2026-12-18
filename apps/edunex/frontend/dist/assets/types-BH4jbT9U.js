@@ -1,0 +1,1 @@
+const s=["students","courses","faculty","enrollments","attendance","exams","exam_results","assignments","assignment_submissions","lms_activity","course_materials_metadata","academic_calendar"];export{s as D};

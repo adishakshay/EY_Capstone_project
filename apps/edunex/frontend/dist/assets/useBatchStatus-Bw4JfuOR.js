@@ -1,0 +1,1 @@
+import{u as r}from"./useQuery-DEReAygf.js";import{v as u}from"./index-_Y6kOtVz.js";function o(e){return r({queryKey:["ingestion-status",e],enabled:!!e,queryFn:()=>u.get(`/ingestion/${e}/status`),refetchInterval:a=>{var s;const t=(s=a.state.data)==null?void 0:s.status;return t==="Completed"||t==="Failed"?!1:1e4},refetchIntervalInBackground:!1,staleTime:0})}export{o as u};
