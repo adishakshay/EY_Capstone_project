@@ -14,8 +14,11 @@
 #
 # Security thresholds (documented):
 #   - Secret scan (scripts/secret_scan.py): any detected secret fails the job.
-#   - npm audit: HIGH/CRITICAL in production dependencies (--omit=dev) fails;
-#     dev-dependency findings are recorded in the artifact report only.
+#   - npm audit: HIGH/CRITICAL in PRODUCTION dependencies fails the job
+#     (prod/dev split computed from package-lock.json by
+#     scripts/npm_audit_gate.py — npm's own --omit=dev is unreliable with
+#     --package-lock-only). Dev-only and low/moderate findings are reported
+#     as informational warnings and recorded in the artifact report.
 #   - pip-audit: any known vulnerability in backend runtime deps fails.
 #   - Secret values are never printed (scanner output is always redacted).
 
@@ -143,16 +146,15 @@ jobs:
       - name: Scan repository for exposed secrets (redacted output)
         run: python3 scripts/secret_scan.py --root .
 
-      - name: Audit frontend production dependencies (fails on HIGH/CRITICAL)
+      - name: "Audit frontend dependencies (gate: HIGH/CRITICAL in production tree)"
         working-directory: apps/edunex/frontend
-        run: npm audit --package-lock-only --omit=dev --audit-level=high
-
-      - name: Generate full npm audit report (informational)
-        working-directory: apps/edunex/frontend
-        if: always()
         run: |
           mkdir -p "$GITHUB_WORKSPACE/security-reports"
-          npm audit --package-lock-only --json > "$GITHUB_WORKSPACE/security-reports/npm-audit.json" || true
+          npm audit --package-lock-only --json --no-fund \
+            > "$GITHUB_WORKSPACE/security-reports/npm-audit.json" || true
+          python3 ../../../scripts/npm_audit_gate.py \
+            --audit "$GITHUB_WORKSPACE/security-reports/npm-audit.json" \
+            --lock package-lock.json
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
