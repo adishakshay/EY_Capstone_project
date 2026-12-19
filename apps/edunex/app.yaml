@@ -11,7 +11,9 @@ command:
   - backend
   - app.main:app
   - --bind
-  - 0.0.0.0:$PORT
+  - 0.0.0.0:8000
+  - --worker-class
+  - uvicorn.workers.UvicornWorker
   - --workers
   - "2"
   - --timeout
@@ -37,12 +39,6 @@ env:
   - name: JWT_EXPIRE_MINUTES
     value: "480"
   - name: JWT_SECRET
-    valueFrom:
-      secretKeyRef:
-        scope: pdf-rag-secrets
-        key: jwt-secret
+    valueFrom: jwt-secret
   - name: GEMINI_API_KEY
-    valueFrom:
-      secretKeyRef:
-        scope: pdf-rag-secrets
-        key: gemini-api-key
+    valueFrom: gemini-api-key
