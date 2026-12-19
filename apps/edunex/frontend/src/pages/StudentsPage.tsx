@@ -314,7 +314,8 @@ const registerSchema = z.object({
   login_password: z.string().min(8, "At least 8 characters").optional().or(z.literal("")),
 })
 
-type RegisterValues = z.infer<typeof registerSchema>
+type RegisterFormInput = z.input<typeof registerSchema>
+type RegisterFormOutput = z.output<typeof registerSchema>
 
 function RegisterStudentForm({
   submitting,
@@ -330,7 +331,7 @@ function RegisterStudentForm({
     handleSubmit,
     watch,
     formState: { errors },
-  } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema) })
+  } = useForm<RegisterFormInput, unknown, RegisterFormOutput>({ resolver: zodResolver(registerSchema) })
 
   const departments = useQuery<Record<string, string[]>>({
     queryKey: ["dashboard-filters"],
@@ -346,7 +347,7 @@ function RegisterStudentForm({
     )
   }, [selectedDeptName])
 
-  function submit(values: RegisterValues) {
+  function submit(values: RegisterFormOutput) {
     // Serialize exactly like the backend CSV schema; optional blanks -> "".
     const payload: Record<string, string> = {
       student_id: values.student_id.trim().toUpperCase(),
