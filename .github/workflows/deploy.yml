@@ -6,16 +6,81 @@ on:
     paths: ["apps/edunex/**", ".github/workflows/deploy.yml"]
   workflow_dispatch:
 
+env:
+  # Not a secret: the expected Databricks workspace host for this app.
+  EDUNEX_WORKSPACE_HOST: "https://dbc-c5f2219c-e8fd.cloud.databricks.com"
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
     steps:
-      - name: Set up Databricks CLI
+      - name: Stage 0 - Check out repository (source path verification)
+        uses: actions/checkout@v4
+
+      - name: Stage 1 - Set up Databricks CLI
         uses: databricks/setup-cli@main
 
-      - name: Deploy edunex app from main branch
-        run: databricks apps deploy edunex --git-branch main --git-source-code-path apps/edunex --mode SNAPSHOT
-        env:
-          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      - name: Stage 2 - Verify Databricks authentication
+        run: |
+          set -euo pipefail
+          echo "Databricks CLI version: $(databricks version)"
+          if [ -z "${DATABRICKS_HOST:-}" ] || [ -z "${DATABRICKS_TOKEN:-}" ]; then
+            echo "::error::Secrets DATABRICKS_HOST and DATABRICKS_TOKEN must be configured in GitHub Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if [ "$DATABRICKS_HOST" != "$EDUNEX_WORKSPACE_HOST" ]; then
+            echo "::error::DATABRICKS_HOST secret has an unexpected value."
+            echo "It must be EXACTLY the workspace URL: $EDUNEX_WORKSPACE_HOST"
+            echo "Common mistakes: a trailing slash, a ?o=... query parameter, or using the ACCOUNT console URL (accounts.cloud.databricks.com), which rejects personal access tokens with 'Credential was not sent or was of an unsupported type for this API'."
+            exit 1
+          fi
+          echo "Auth profile:"
+          databricks auth describe || { echo "::error::Databricks CLI could not initialize authentication configuration."; exit 1; }
+          echo "Checking token validity..."
+          databricks current-user me > "$RUNNER_TEMP/me.json" || { echo "::error::Authentication FAILED. DATABRICKS_TOKEN is not accepted by the workspace. It must be a personal access token created in THIS workspace (User Settings > Developer > Access tokens), pasted without extra whitespace or a Bearer prefix."; exit 1; }
+          echo "Authenticated as: $(jq -r '.userName // .email // .display_name' "$RUNNER_TEMP/me.json")"
+
+      - name: Stage 3 - Verify access to the EDUNEX Databricks App
+        run: |
+          set -euo pipefail
+          databricks apps get edunex > "$RUNNER_TEMP/app.json" || { echo "::error::Cannot read app 'edunex'. The authenticated identity needs at least CAN_VIEW on the app (deploy requires CAN_MANAGE)."; exit 1; }
+          echo "App: $(jq -r '.name' "$RUNNER_TEMP/app.json") | status: $(jq -r '.app_status.state' "$RUNNER_TEMP/app.json") | url: $(jq -r '.url' "$RUNNER_TEMP/app.json")"
+
+      - name: Stage 4 - Verify repository connection and application source path
+        run: |
+          set -euo pipefail
+          test -f apps/edunex/app.yaml || { echo "::error::apps/edunex/app.yaml not found on the main branch."; exit 1; }
+          test -d apps/edunex/backend || { echo "::error::apps/edunex/backend not found on the main branch."; exit 1; }
+          test -d apps/edunex/frontend/dist || { echo "::error::apps/edunex/frontend/dist (built frontend) not found on the main branch."; exit 1; }
+          echo "Application source path apps/edunex verified (app.yaml, backend/, frontend/dist)."
+          GIT_URL=$(jq -r '.default_git_source.git_repository.url // .git_repository.url // "unknown"' "$RUNNER_TEMP/app.json")
+          GIT_BRANCH=$(jq -r '.default_git_source.git_branch // .default_git_source.branch // "unknown"' "$RUNNER_TEMP/app.json")
+          echo "App git source: $GIT_URL @ branch $GIT_BRANCH (source_code_path: apps/edunex)"
+          case "$GIT_URL" in
+            *adishakshay/EY_Capstone_project*) echo "GitHub repository connection verified." ;;
+            *) echo "::warning::App git repository differs from adishakshay/EY_Capstone_project: $GIT_URL" ;;
+          esac
+
+      - name: Stage 5 - Deploy EDUNEX from main
+        run: |
+          set -euo pipefail
+          databricks apps deploy edunex --git-branch main --git-source-code-path apps/edunex --mode SNAPSHOT
+
+      - name: Stage 6 - Verify deployment result and application status
+        run: |
+          set -euo pipefail
+          sleep 5
+          databricks apps get edunex > "$RUNNER_TEMP/app_after.json"
+          APP_STATE=$(jq -r '.app_status.state' "$RUNNER_TEMP/app_after.json")
+          DEP_STATE=$(jq -r '.active_deployment.status.state' "$RUNNER_TEMP/app_after.json")
+          echo "App status: $APP_STATE | Active deployment: $DEP_STATE"
+          [ "$APP_STATE" = "RUNNING" ] || { echo "::error::App is not RUNNING after deployment."; exit 1; }
+          [ "$DEP_STATE" = "SUCCEEDED" ] || { echo "::error::Active deployment did not reach SUCCEEDED."; exit 1; }
+          URL=$(jq -r '.url' "$RUNNER_TEMP/app_after.json")
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$URL" || echo 000)
+          echo "App URL reachability: HTTP $CODE (200 = reachable; the app itself then requires Databricks SSO login, which is expected)."
+
