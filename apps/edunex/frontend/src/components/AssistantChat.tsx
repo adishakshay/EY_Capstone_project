@@ -40,7 +40,12 @@ type AssistantTurn = {
 }
 
 type HistoryResponse = {
-  history: Array<{ role: string; message_text: string; created_at: string }>
+  history: Array<{
+    role: string
+    text?: string
+    message_text?: string
+    created_at: string
+  }>
 }
 
 export interface SpecialAction {
@@ -92,7 +97,8 @@ export default function AssistantChat({
       setTurns(
         history.data.history.map((r) => ({
           role: r.role === "user" ? ("user" as const) : ("assistant" as const),
-          text: r.message_text,
+          // Backend returns "text"; "message_text" kept as a tolerant fallback.
+          text: r.text ?? r.message_text ?? "",
         })),
       )
       setHydrated(true)

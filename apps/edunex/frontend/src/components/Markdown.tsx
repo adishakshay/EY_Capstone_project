@@ -64,8 +64,10 @@ function splitRow(line: string): string[] {
     .map((c) => c.trim())
 }
 
-export default function Markdown({ text }: { text: string }) {
-  const lines = text.replace(/\r\n/g, "\n").split("\n")
+export default function Markdown({ text }: { text?: string | null }) {
+  // Defensive: an undefined/null answer must render as empty content,
+  // never crash the React tree (a crash blanks the whole page).
+  const lines = (text ?? "").replace(/\r\n/g, "\n").split("\n")
   const blocks: React.ReactNode[] = []
   let i = 0
   let key = 0
