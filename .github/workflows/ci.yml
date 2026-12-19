@@ -331,4 +331,6 @@ jobs:
             --mode SNAPSHOT
 
       - name: Wait for deployment, verify status, health check
-        run: python3 scripts/deploy_verify.py --app-name "$DATABRICKS_APP_NAME"
+        run: |
+          python3 scripts/deploy_verify.py --app-name "$DATABRICKS_APP_NAME" \
+            --expect-source "/Workspace/Users/${DATABRICKS_CLIENT_ID}/edunex-ci/source-${GITHUB_SHA}"
