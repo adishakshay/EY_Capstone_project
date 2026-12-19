@@ -276,7 +276,7 @@ jobs:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
-      DATABRICKS_AUTH_TYPE: oauth
+      DATABRICKS_AUTH_TYPE: oauth-m2m
       DATABRICKS_APP_NAME: ${{ vars.DATABRICKS_APP_NAME || 'edunex' }}
     steps:
       - name: Checkout repository (CI scripts)
