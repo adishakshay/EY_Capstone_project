@@ -62,13 +62,40 @@ def get_content(material_id: str) -> dict | None:
     return dict(zip(keys, rows[0])) if rows else None
 
 
-def index_for_rag(material_id: str, file_name: str, content: str) -> bool:
-    """Chunk the material and insert the chunks into the delta-sync corpus.
+def _trigger_index_sync() -> None:
+    """Best-effort: nudge the TRIGGERED delta-sync index to ingest new rows.
 
-    The vector index picks the rows up automatically. Soft-fails (returns
-    False) when the app principal lacks INSERT rights on the chunks table
-    so material creation still succeeds; retrieval catches up once the
-    grant exists.
+    The vector index pipeline is TRIGGERED, so inserted chunks are NOT
+    searchable until an index sync runs. Call the sync REST API as the app
+    service principal (same runtime-native auth genie.py uses). Soft-fails:
+    if the sync cannot be triggered the chunks are picked up by the next
+    manual or app-triggered sync.
+    """
+    try:
+        from app.core.config import get_settings
+        from app.integrations.databricks_client import workspace_client
+
+        index_name = get_settings().rag_index_name
+        workspace_client().api_client.do(
+            method="POST",
+            path=f"/api/2.0/vector-search/indexes/{index_name}/sync",
+            body={},
+        )
+    except Exception:
+        log.warning(
+            "Index sync trigger failed; new chunks will be searchable after "
+            "the next index sync",
+            exc_info=True,
+        )
+
+
+def index_for_rag(material_id: str, file_name: str, content: str) -> bool:
+    """Chunk the material, insert the chunks into the delta-sync corpus
+    and trigger an index sync.
+
+    Soft-fails (returns False) when the app principal lacks INSERT rights
+    on the chunks table so material creation still succeeds; retrieval
+    catches up once the grant exists.
     """
     file_hash = hashlib.md5(content.encode("utf-8")).hexdigest()
     chunks = [
@@ -96,7 +123,8 @@ def index_for_rag(material_id: str, file_name: str, content: str) -> bool:
     ]
     try:
         db.execute_all(statements)
-        return True
     except Exception:
         log.exception("RAG chunk insert failed for material %s", material_id)
         return False
+    _trigger_index_sync()
+    return True

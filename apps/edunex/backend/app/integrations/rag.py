@@ -7,8 +7,10 @@ Retrieval: the existing Databricks AI Search vector index
 Answer generation: Google Gemini (same model + secret the existing
   pdf-rag-assistant app uses: gemini-3.5-flash-lite, GEMINI_API_KEY).
 
-Course-level access control (the index has no course columns, so filtering
-is applied post-retrieval against silver_course_materials_metadata):
+Course-level access control (the index has no course columns, so the
+course's approved document file_names are applied as a server-side
+document_name filter at query time and verified again post-retrieval
+against silver_course_materials_metadata):
   * course_id given -> only materials whose approval_status = 'Approved'
     and document_status = 'Active' for that course may be used;
   * STUDENT role -> must be enrolled in the course;
@@ -32,6 +34,10 @@ from app.core.security import CurrentUser
 log = logging.getLogger("edunex.rag")
 
 MAX_RETRIEVED_CHUNKS = 8
+# When the server-side course filter cannot be applied, retrieve a wide
+# candidate set so small courses are not starved out of the global top-N
+# before the post-retrieval course filter runs.
+FALLBACK_RETRIEVAL_WIDTH = 100
 
 SYSTEM_INSTRUCTION = """
 You are the EDUNEX AI Learning Assistant, a professional education tutor.
@@ -76,14 +82,39 @@ def _load_index():
     return client.get_index(index_name=s.rag_index_name)
 
 
-def _retrieve(question: str) -> list[dict]:
+def _retrieve(question: str, allowed_files: list[str] | None = None) -> list[dict]:
+    """Hybrid-search the index, scoped to allowed_files when provided.
+
+    Preferred path: pass the course's approved document file_names as a
+    server-side document_name filter so the ranking only considers the
+    course's own materials. If the filter cannot be applied (client
+    support, transient error), fall back to a wide unfiltered retrieval —
+    ask() then post-filters to the same allowed set.
+    """
     index = _load_index()
-    results = index.similarity_search(
-        query_text=question,
-        columns=["chunk_id", "document_name", "page_number", "chunk_text"],
-        num_results=MAX_RETRIEVED_CHUNKS,
-        query_type="hybrid",
-    )
+    common = {
+        "query_text": question,
+        "columns": ["chunk_id", "document_name", "page_number", "chunk_text"],
+        "query_type": "hybrid",
+    }
+    results = None
+    if allowed_files is not None:
+        try:
+            results = index.similarity_search(
+                filters={"document_name": allowed_files},
+                num_results=MAX_RETRIEVED_CHUNKS,
+                **common,
+            )
+        except Exception:
+            log.exception(
+                "Course-filtered similarity_search failed; falling back to "
+                "wide retrieval + post-filter"
+            )
+            results = None
+    if results is None:
+        results = index.similarity_search(
+            num_results=FALLBACK_RETRIEVAL_WIDTH, **common
+        )
     names = [c["name"] for c in results["manifest"]["columns"]]
     chunks = []
     for row in results["result"]["data_array"]:
@@ -141,11 +172,15 @@ def ask(question: str, course_id: str | None, user: CurrentUser) -> dict:
     if error:
         raise HTTPException(status_code=403, detail=error)
 
-    chunks = _retrieve(question)
+    chunks = _retrieve(question, allowed_files)
     if allowed_files is not None:
-        # Post-retrieval course-level filtering: only chunks whose document
-        # is an approved, active material of this course may be used.
-        chunks = [c for c in chunks if str(c.get("document_name")) in allowed_files]
+        # Defense in depth: even with the server-side document_name filter,
+        # re-verify every chunk belongs to an approved, active material of
+        # this course, and cap the context window.
+        chunks = [
+            c for c in chunks
+            if str(c.get("document_name")) in allowed_files
+        ][:MAX_RETRIEVED_CHUNKS]
 
     if not chunks:
         return {
