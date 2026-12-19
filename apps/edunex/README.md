@@ -106,6 +106,17 @@ and denials), auth/JWT (round-trip, expiry, wrong secret, lockout), and
 dataset-model validation (marks bounds, grade derivation, date rules,
 category enums). Run with `pytest tests -q`; no Databricks connection needed.
 
+
+## Deployment & CI/CD
+
+The app deploys from the `main` branch of this repository (`apps/edunex`).
+A GitHub Actions workflow (`.github/workflows/deploy.yml`) runs
+`databricks apps deploy edunex --git-branch main --git-source-code-path apps/edunex --mode SNAPSHOT`
+on every push to `main` that touches `apps/edunex/**`, using the repo
+secrets `DATABRICKS_HOST` and `DATABRICKS_TOKEN`.
+The `backup-previous` branch preserves the prior live state (commit d40b6aa)
+for rollback.
+
 ## Health & observability
 
 `GET /health` reports config readiness; every request is logged as one
