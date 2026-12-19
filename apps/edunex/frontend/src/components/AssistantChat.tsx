@@ -213,19 +213,6 @@ export default function AssistantChat({
                 <p className="font-medium">{emptyPrompt}</p>
                 <p className="text-sm text-muted-foreground">{emptyHint}</p>
               </div>
-              <div className="mt-2 flex flex-wrap justify-center gap-2">
-                {suggestions.map((s) => (
-                  <Button
-                    key={s}
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => submit(s)}
-                  >
-                    {s}
-                  </Button>
-                ))}
-              </div>
             </div>
           )}
 
@@ -277,6 +264,22 @@ export default function AssistantChat({
           <div ref={endRef} />
         </CardContent>
       </Card>
+
+      {/* suggestion chips stay visible after every result so the next
+          question is always one tap away */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {suggestions.map((s) => (
+          <Button
+            key={s}
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => submit(s)}
+          >
+            {s}
+          </Button>
+        ))}
+      </div>
 
       {/* input */}
       <Card className="p-4">

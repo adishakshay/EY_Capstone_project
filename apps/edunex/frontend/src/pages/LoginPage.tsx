@@ -22,13 +22,6 @@ const LOGIN_ROLES = [
   { id: "ADMIN", label: "Admin" },
 ] as const
 
-// Demo accounts prefilled per selected role — the starting login point.
-const DEMO_CREDENTIALS: Record<string, { userId: string; password: string }> = {
-  STUDENT: { userId: "student001@edunex.com", password: "Student@1234" },
-  FACULTY: { userId: "faculty1@edunex.com", password: "Faculty@1234" },
-  ADMIN: { userId: "admin@edunex.com", password: "Admin@1234" },
-}
-
 export default function LoginPage() {
   const { user, loading, login } = useAuth()
   const navigate = useNavigate()
@@ -38,11 +31,10 @@ export default function LoginPage() {
     register,
     handleSubmit,
     setError,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: DEMO_CREDENTIALS.STUDENT,
+    defaultValues: { userId: "", password: "" },
   })
 
   // Already signed in -> straight to the portal.
@@ -90,11 +82,7 @@ export default function LoginPage() {
                 <button
                   key={r.id}
                   type="button"
-                  onClick={() => {
-                    setRole(r.id)
-                    setValue("userId", DEMO_CREDENTIALS[r.id].userId)
-                    setValue("password", DEMO_CREDENTIALS[r.id].password)
-                  }}
+                  onClick={() => setRole(r.id)}
                   className={cn(
                     "rounded-md border px-3 py-2 text-sm font-medium transition-colors",
                     role === r.id
@@ -106,13 +94,6 @@ export default function LoginPage() {
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">
-              Demo credentials are prefilled for the selected role — replace them for real logins.
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              New accounts start with a default password — Student&lt;ID&gt;@1234 /
-              Faculty&lt;ID&gt;@1234 / Admin&lt;ID&gt;@1234 — and are asked to change it after signing in.
-            </p>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -120,7 +101,7 @@ export default function LoginPage() {
             <Input
               id="userId"
               autoComplete="username"
-              placeholder="e.g. admin@edunex.com"
+              placeholder="Enter your user ID"
               {...register("userId")}
             />
             {errors.userId && (

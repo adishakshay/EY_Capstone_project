@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { BookOpen, FileText, Send, Sparkles, User } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { ApiError, api, coursesApi } from "@/lib/api"
+import Markdown from "@/components/Markdown"
 import {
   Badge, Button, Card, CardContent,
   Label, PageHeader, Select, Spinner, Textarea,
@@ -122,18 +123,6 @@ export default function LearningAssistantPage() {
                   Answers cite the exact document and page they come from.
                 </p>
               </div>
-              <div className="mt-2 flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => (
-                  <Button
-                    key={s}
-                    size="sm"
-                    variant="outline"
-                    onClick={() => submit(s)}
-                  >
-                    {s}
-                  </Button>
-                ))}
-              </div>
             </div>
           )}
 
@@ -153,7 +142,11 @@ export default function LearningAssistantPage() {
                 )}
               </div>
               <div className="flex-1 space-y-2">
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{turn.text}</p>
+                {turn.role === "user" ? (
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{turn.text}</p>
+                ) : (
+                  <Markdown text={turn.text} />
+                )}
                 {!!turn.sources?.length && (
                   <div className="flex flex-wrap gap-2">
                     {turn.sources.map((s, j) => {
@@ -180,6 +173,22 @@ export default function LearningAssistantPage() {
           {error && <p className="text-sm text-destructive">{error}</p>}
         </CardContent>
       </Card>
+
+      {/* suggestion chips stay visible after every result so the next
+          question is always one tap away */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {SUGGESTIONS.map((s) => (
+          <Button
+            key={s}
+            size="sm"
+            variant="outline"
+            disabled={ask.isPending}
+            onClick={() => submit(s)}
+          >
+            {s}
+          </Button>
+        ))}
+      </div>
 
       {/* input */}
       <Card className="p-4">

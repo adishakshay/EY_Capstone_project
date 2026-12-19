@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { BrainCircuit, Send, Sparkles } from "lucide-react"
 import { ApiError, api } from "@/lib/api"
+import Markdown from "@/components/Markdown"
 import {
   Button, Card, CardContent, PageHeader, Spinner, Textarea,
   Table, TBody, TD, TH, THead, TR,
@@ -54,14 +55,6 @@ export default function GenieAnalyticsPage() {
         description="Ask natural-language questions about institutional academic data and get instant answers."
       />
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {EXAMPLES.map((e) => (
-          <Button key={e} size="sm" variant="outline" onClick={() => submit(e)} disabled={ask.isPending}>
-            {e}
-          </Button>
-        ))}
-      </div>
-
       {ask.isPending && (
         <Card className="mb-4 p-6">
           <div className="flex justify-center py-2">
@@ -91,7 +84,9 @@ export default function GenieAnalyticsPage() {
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/15">
                   <Sparkles className="h-4 w-4 text-emerald-500" />
                 </div>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{turn.res.answer}</p>
+                <div className="min-w-0 flex-1">
+                  <Markdown text={turn.res.answer} />
+                </div>
               </div>
 
               {/* result table */}
@@ -122,7 +117,17 @@ export default function GenieAnalyticsPage() {
         ))}
       </div>
 
-      <Card className="mt-6 p-4">
+      {/* suggestion chips stay visible after every result so the next
+          question is always one tap away */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {EXAMPLES.map((e) => (
+          <Button key={e} size="sm" variant="outline" onClick={() => submit(e)} disabled={ask.isPending}>
+            {e}
+          </Button>
+        ))}
+      </div>
+
+      <Card className="p-4">
         <form
           className="flex items-end gap-3"
           onSubmit={(e) => {
