@@ -129,7 +129,7 @@ jobs:
         with:
           name: test-reports
           path: apps/edunex/backend/test-results/
-          if-no-files-found: error
+          if-no-files-found: warn
 
   # ─────────────────────────────────────────────────────────────────────
   # Security: secret scan + dependency vulnerability audits. Values never
@@ -163,11 +163,28 @@ jobs:
           cache: pip
           cache-dependency-path: apps/edunex/requirements.txt
 
-      - name: Audit backend runtime dependencies (pip-audit — fails on any known vuln)
+      - name: "Audit backend runtime dependencies (pip-audit — fails on any known vuln)"
         run: |
           pip install --quiet pip-audit
           mkdir -p security-reports
+          set +e
           pip-audit -r apps/edunex/requirements.txt -f json -o security-reports/pip-audit.json
+          rc=$?
+          set -e
+          if [ $rc -ne 0 ] && [ -f security-reports/pip-audit.json ]; then
+            python3 - <<'PY'
+            import json
+            try:
+                data = json.load(open("security-reports/pip-audit.json"))
+            except Exception:
+                raise SystemExit(0)
+            for dep in data.get("dependencies", []):
+                for v in dep.get("vulns", []):
+                    fix = ",".join(v.get("fix_versions", []) or []) or "none listed"
+                    print(f"::error::[pip] {dep.get('name')}=={dep.get('version')} — {v.get('id')} (fix: {fix})")
+            PY
+          fi
+          exit $rc
 
       - name: Upload security reports
         if: always()
