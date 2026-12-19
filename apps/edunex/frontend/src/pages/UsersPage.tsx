@@ -118,7 +118,13 @@ export default function UsersPage() {
           title="Platform Users"
           description="Manage who can sign in, their role, and their student/faculty link."
         />
-        <Button onClick={() => setShowCreate(true)}>
+        <Button
+          onClick={() => {
+            setForm({ user_id: "", password: "", role: "STUDENT", student_id: "", faculty_id: "", display_name: "" })
+            setFormError(null)
+            setShowCreate(true)
+          }}
+        >
           <UserPlus className="h-4 w-4" /> Create user
         </Button>
       </div>
@@ -213,7 +219,7 @@ export default function UsersPage() {
       </Card>
 
       {showCreate && (
-        <Modal open={showCreate} onClose={() => setShowCreate(false)}>
+        <Modal open={showCreate} onClose={() => { setShowCreate(false); setFormError(null) }}>
           <Card>
             <CardHeader>
               <CardTitle>Create platform user</CardTitle>
@@ -226,6 +232,8 @@ export default function UsersPage() {
                 <div className="flex flex-col gap-1">
                   <Label>User ID</Label>
                   <Input
+                    name="new-user-id"
+                    autoComplete="off"
                     value={form.user_id}
                     placeholder="e.g. alice@university.edu"
                     onChange={(e) => setForm({ ...form, user_id: e.target.value })}
@@ -235,6 +243,8 @@ export default function UsersPage() {
                   <Label>Password (optional)</Label>
                   <Input
                     type="password"
+                    name="new-password"
+                    autoComplete="new-password"
                     value={form.password}
                     placeholder="Blank = default password"
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -247,6 +257,8 @@ export default function UsersPage() {
                 <div className="flex flex-col gap-1">
                   <Label>Display name</Label>
                   <Input
+                    name="new-display-name"
+                    autoComplete="off"
                     value={form.display_name}
                     placeholder="e.g. Anaya Reddy"
                     onChange={(e) => setForm({ ...form, display_name: e.target.value })}
@@ -267,6 +279,8 @@ export default function UsersPage() {
                   <div className="flex flex-col gap-1">
                     <Label>Student ID link</Label>
                     <Input
+                      name="new-student-id"
+                      autoComplete="off"
                       value={form.student_id}
                       placeholder="e.g. STU001"
                       onChange={(e) => setForm({ ...form, student_id: e.target.value })}
@@ -276,6 +290,8 @@ export default function UsersPage() {
                   <div className="flex flex-col gap-1">
                     <Label>Faculty ID link</Label>
                     <Input
+                      name="new-faculty-id"
+                      autoComplete="off"
                       value={form.faculty_id}
                       placeholder="e.g. FAC001"
                       onChange={(e) => setForm({ ...form, faculty_id: e.target.value })}
@@ -285,7 +301,7 @@ export default function UsersPage() {
               </div>
               {formError && <p className="text-sm text-destructive">{formError}</p>}
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => { setShowCreate(false); setFormError(null) }}>Cancel</Button>
                 <Button
                   loading={create.isPending}
                   disabled={!canSubmit}
@@ -342,6 +358,8 @@ export default function UsersPage() {
                 <Label>New password (optional, min 8)</Label>
                 <Input
                   type="text"
+                  name="reset-new-password"
+                  autoComplete="new-password"
                   value={resetPassword}
                   placeholder={defaultPasswordFor(resetFor)}
                   onChange={(e) => {
