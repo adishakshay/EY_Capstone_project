@@ -1,56 +1,26 @@
-name: Deploy EDUNEX app
+# LEGACY — superseded by .github/workflows/ci.yml.
+#
+# This deploy-only workflow (PAT auth, no lint/test/security/build gates) has
+# been intentionally reduced to a manual no-op so that pushes to main do not
+# trigger two competing deployments of the same Databricks App.
+#
+# The full production pipeline now lives in .github/workflows/ci.yml:
+#   lint + test + security -> build -> deploy (service-principal OAuth).
+# To deploy: push to main, or run "EDUNEX CI/CD" manually from the Actions tab.
+
+name: Deploy EDUNEX app (superseded — use EDUNEX CI/CD)
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "apps/edunex/**"
-      - ".github/workflows/deploy.yml"
-
   workflow_dispatch:
 
 jobs:
-  deploy:
+  disabled:
+    name: "Disabled — use EDUNEX CI/CD (ci.yml)"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    env:
-      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
-      DATABRICKS_AUTH_TYPE: pat
-
     steps:
-      - name: Set up Databricks CLI
-        uses: databricks/setup-cli@main
-
-      - name: Verify Databricks credentials
+      - name: No-op (explanation only)
         run: |
-          test -n "$DATABRICKS_HOST" || {
-            echo "DATABRICKS_HOST is missing"
-            exit 1
-          }
-
-          test -n "$DATABRICKS_TOKEN" || {
-            echo "DATABRICKS_TOKEN is missing"
-            exit 1
-          }
-
-          echo "Databricks secrets are configured"
-
-      - name: Verify Databricks authentication
-        run: |
-          databricks auth describe
-          databricks current-user me
-
-      - name: Verify EDUNEX app access
-        run: |
-          databricks apps get edunex
-
-      - name: Deploy EDUNEX
-        run: |
-          databricks apps deploy edunex \
-            --git-branch main \
-            --git-source-code-path apps/edunex \
-            --mode SNAPSHOT
+          echo "This workflow is superseded by .github/workflows/ci.yml"
+          echo "It remains only as a placeholder to prevent duplicate deployments."
+          echo "Full pipeline: lint -> test -> security -> build -> deploy to Databricks Apps."
 

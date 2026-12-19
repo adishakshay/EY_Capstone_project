@@ -8,7 +8,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from app.core import audit
-from app.core.config import get_settings
 from app.core.rbac import PERMISSIONS
 from app.core.security import (
     AccountLocked,

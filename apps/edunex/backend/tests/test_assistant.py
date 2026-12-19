@@ -18,7 +18,7 @@ import sys
 import types
 
 import pytest
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 
 
 # --------------------------------------------------------------------- stubs

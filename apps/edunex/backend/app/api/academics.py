@@ -10,10 +10,8 @@ a new version of the same business key; silver keeps the latest version.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
 
 from app.core import audit
-from app.core.rbac import require_permission
 from app.core.security import CurrentUser, get_current_user
 from app.repositories import reads
 from app.services import ingestion

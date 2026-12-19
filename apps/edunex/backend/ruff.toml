@@ -1,0 +1,9 @@
+# EDUNEX backend — Ruff lint gate (used by the CI "lint" job).
+# Rule set validated against the codebase (passes clean since 2026-12-19):
+# pyflakes (F) + pycodestyle errors (E4/E7/E9) — undefined names, unused
+# imports, syntax errors and runtime-breaking style violations.
+target-version = "py312"
+line-length = 120
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
