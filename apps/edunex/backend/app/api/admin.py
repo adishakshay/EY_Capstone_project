@@ -166,7 +166,6 @@ def create_user(
         "created": body.user_id,
         "role": body.role,
         "display_name": body.display_name,
-        "default_password": None if explicit_password else password,
         "must_change_password": not explicit_password,
     }
 
@@ -209,11 +208,6 @@ def update_user(
     )
     return {
         "updated": user_id,
-        # Returned only for a reset-to-default so the admin can share it once.
-        "default_password": _default_password_for(
-            target["role"], target["user_id"],
-            target.get("student_id"), target.get("faculty_id"),
-        ) if reset_default else None,
         "must_change_password": body.password is not None,
     }
 

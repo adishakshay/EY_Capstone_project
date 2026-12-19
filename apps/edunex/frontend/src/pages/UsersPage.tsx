@@ -31,13 +31,12 @@ export default function UsersPage() {
     created: string
     role: string
     display_name: string
-    default_password: string | null
     must_change_password: boolean
   } | null>(null)
   const [resetFor, setResetFor] = useState<ManagedUser | null>(null)
   const [resetPassword, setResetPassword] = useState("")
   const [resetError, setResetError] = useState<string | null>(null)
-  const [resetDone, setResetDone] = useState<string | null>(null)
+  const [resetDone, setResetDone] = useState<"default" | "custom" | null>(null)
   const [form, setForm] = useState({
     user_id: "", password: "", role: "STUDENT" as Role,
     student_id: "", faculty_id: "", display_name: "",
@@ -52,7 +51,7 @@ export default function UsersPage() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-users"] })
 
   const create = useMutation<
-    { created: string; role: string; display_name: string; default_password: string | null; must_change_password: boolean },
+    { created: string; role: string; display_name: string; must_change_password: boolean },
     ApiError,
     typeof form
   >({
@@ -79,7 +78,7 @@ export default function UsersPage() {
     mutationFn: ({ user, password }) =>
       api.patch(`/admin/users/${user.user_id}`, { password }),
     onSuccess: (_d, vars) => {
-      setResetDone(vars.password)
+      setResetDone(vars.password ? "custom" : "default")
       setResetPassword("")
       invalidate()
     },
@@ -98,18 +97,6 @@ export default function UsersPage() {
     (!form.password || form.password.length >= 8) &&
     (form.role !== "STUDENT" || form.student_id.trim()) &&
     (form.role !== "FACULTY" || form.faculty_id.trim())
-
-  const defaultPasswordFor = (u: {
-    user_id: string
-    role: string
-    student_id: string | null
-    faculty_id: string | null
-  }) =>
-    u.role === "STUDENT"
-      ? `Student${u.student_id ?? ""}@1234`
-      : u.role === "FACULTY"
-        ? `Faculty${u.faculty_id ?? ""}@1234`
-        : `Admin${u.user_id}@1234`
 
   return (
     <div>
@@ -325,12 +312,13 @@ export default function UsersPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {receipt.default_password ? (
+              {receipt.must_change_password ? (
                 <div className="rounded-md border bg-muted/50 p-3 text-sm">
-                  <p className="mb-1 font-medium">Default password</p>
-                  <p className="break-all font-mono">{receipt.default_password}</p>
+                  <p className="mb-1 font-medium">Default password applied</p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Share it securely. The user is asked to change it after signing in.
+                    The account follows the documented default scheme (Student&lt;ID&gt;@1234 /
+                    Faculty&lt;ID&gt;@1234 / Admin&lt;ID&gt;@1234). It is never displayed here — the user
+                    must change it after signing in.
                   </p>
                 </div>
               ) : (
@@ -361,7 +349,7 @@ export default function UsersPage() {
                   name="reset-new-password"
                   autoComplete="new-password"
                   value={resetPassword}
-                  placeholder={defaultPasswordFor(resetFor)}
+                  placeholder="Leave blank to reset to the default password"
                   onChange={(e) => {
                     setResetPassword(e.target.value)
                     setResetDone(null)
@@ -371,10 +359,11 @@ export default function UsersPage() {
               {resetError && <p className="text-sm text-destructive">{resetError}</p>}
               {resetDone && (
                 <div className="rounded-md border bg-muted/50 p-3 text-sm">
-                  <p className="mb-1 font-medium">Password set to</p>
-                  <p className="break-all font-mono">{resetDone}</p>
+                  <p className="mb-1 font-medium">
+                    {resetDone === "default" ? "Password reset to the account default" : "Custom password set"}
+                  </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    The user must change it at the next sign-in.
+                    The password is never displayed. The user must change it at the next sign-in.
                   </p>
                 </div>
               )}
@@ -384,8 +373,8 @@ export default function UsersPage() {
                   loading={reset.isPending}
                   onClick={() => {
                     setResetError(null)
-                    const pw = resetPassword.trim() || defaultPasswordFor(resetFor)
-                    if (pw.length < 8) {
+                    const pw = resetPassword.trim()
+                    if (pw && pw.length < 8) {
                       setResetError("Password must be at least 8 characters.")
                       return
                     }
