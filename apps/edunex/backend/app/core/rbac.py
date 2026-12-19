@@ -10,6 +10,7 @@ Role -> permission matrix (mirrors docs/rbac_matrix.md in the frontend docs):
   SUPER_ADMIN  everything, incl. managing SUPER_ADMIN users + system settings
   ADMIN        academic records, users (non-super), ingestion, pipelines, AI
   FACULTY      their courses only: attendance, exams, results, assignments
+               (user management is admin-only)
   STUDENT      own records only: profile, progress, materials, AI assistant
 """
 
@@ -55,7 +56,6 @@ PERMISSIONS: dict[str, set[str]] = {
         "assignments:read", "assignments:write", "submissions:read", "submissions:write",
         "materials:read", "materials:write", "calendar:read",
         "analytics:read", "ingestion:read", "ai:ask", "genie:ask",
-        "users:manage",
     },
     STUDENT: {
         "dashboard:read", "students:read", "courses:read", "enrollments:read",

@@ -1,8 +1,12 @@
 """Administration endpoints: user management, audit trail, system info.
 
-User management writes to smart_education.education.users (existing table,
-bcrypt password hashes). Only SUPER_ADMIN may create/modify SUPER_ADMIN
-accounts; admins cannot disable themselves.
+User management is ADMIN/SUPER_ADMIN only and writes to the dedicated
+edunex_users.accounts.users catalog (bcrypt hashes). When a password is
+not supplied at creation time a deterministic default is derived —
+Student<student_id>@1234 for students, Faculty<faculty_id>@1234 for
+faculty — and the account is flagged must_change_password. Only
+SUPER_ADMIN may manage SUPER_ADMIN accounts; admins cannot disable
+themselves.
 """
 
 from __future__ import annotations
@@ -22,10 +26,23 @@ VALID_ROLES = ("SUPER_ADMIN", "ADMIN", "FACULTY", "STUDENT")
 
 class UserCreateRequest(BaseModel):
     user_id: str = Field(min_length=3, max_length=100, pattern=r"^[A-Za-z0-9_.@-]+$")
-    password: str = Field(min_length=8, max_length=128)
+    # Optional: when omitted (or left blank) a deterministic default password
+    # is derived (Student<student_id>@1234 / Faculty<faculty_id>@1234).
+    password: str | None = Field(default=None, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def _password_rules(cls, v: str | None) -> str | None:
+        # Blank = "use the default password", not a validation error.
+        if v is None or not v.strip():
+            return None
+        if len(v) < 8:
+            raise ValueError("password must be at least 8 characters")
+        return v
     role: str
     student_id: str | None = None
     faculty_id: str | None = None
+    display_name: str | None = None
 
     @field_validator("role")
     @classmethod
@@ -35,10 +52,10 @@ class UserCreateRequest(BaseModel):
             raise ValueError(f"role must be one of {', '.join(VALID_ROLES)}")
         return v
 
-    @field_validator("student_id", "faculty_id")
+    @field_validator("student_id", "faculty_id", "display_name")
     @classmethod
     def _strip(cls, v: str | None) -> str | None:
-        return v.strip().upper() if v and v.strip() else None
+        return v.strip() if v and v.strip() else None
 
 
 class UserUpdateRequest(BaseModel):
@@ -46,7 +63,20 @@ class UserUpdateRequest(BaseModel):
     is_active: bool | None = None
     student_id: str | None = None
     faculty_id: str | None = None
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    # None = leave the password unchanged; "" = reset to the deterministic
+    # role default (Student<id>@1234 / Faculty<id>@1234 / Admin<user_id>@1234);
+    # a non-empty value becomes the new password (8-128 characters).
+    password: str | None = Field(default=None, max_length=128)
+    display_name: str | None = None
+
+    @field_validator("password")
+    @classmethod
+    def _update_password_rules(cls, v: str | None) -> str | None:
+        if v is None or v == "":
+            return v
+        if len(v) < 8:
+            raise ValueError("password must be at least 8 characters")
+        return v
 
     @field_validator("role")
     @classmethod
@@ -61,16 +91,31 @@ class UserUpdateRequest(BaseModel):
 
 def _guard_super_admin(actor: CurrentUser, target_role: str) -> None:
     if target_role == "SUPER_ADMIN" and actor.role != "SUPER_ADMIN":
-        raise HTTPException(status_code=403, detail="Only a Super Admin may manage Super Admin accounts.")
-
-
-def _guard_faculty_scope(actor: CurrentUser, target_role: str) -> None:
-    """FACULTY users may only manage STUDENT accounts."""
-    if actor.role == "FACULTY" and target_role != "STUDENT":
         raise HTTPException(
-            status_code=403,
-            detail="Faculty may only create or manage STUDENT accounts.",
+            status_code=403, detail="Only a Super Admin may manage Super Admin accounts."
         )
+
+
+def _default_password_for(role: str, user_id: str,
+                          student_id: str | None,
+                          faculty_id: str | None) -> str:
+    """Deterministic default password per role and linked ID.
+
+    STUDENT  -> Student<student_id>@1234   e.g. StudentSTU0001@1234
+    FACULTY  -> Faculty<faculty_id>@1234   e.g. FacultyFAC001@1234
+    ADMIN    -> Admin<user_id>@1234
+    """
+    if role == "STUDENT":
+        return f"Student{student_id}@1234"
+    if role == "FACULTY":
+        return f"Faculty{faculty_id}@1234"
+    return f"Admin{user_id}@1234"
+
+
+def _default_password(body: UserCreateRequest) -> str:
+    return _default_password_for(
+        body.role, body.user_id, body.student_id, body.faculty_id
+    )
 
 
 @router.get("/users")
@@ -94,17 +139,22 @@ def get_user(user_id: str, user: CurrentUser = Depends(require_permission("users
 def create_user(
     body: UserCreateRequest,
     user: CurrentUser = Depends(require_permission("users:manage")),
-):
+) -> dict:
     _guard_super_admin(user, body.role)
-    _guard_faculty_scope(user, body.role)
     if body.role == "STUDENT" and not body.student_id:
         raise HTTPException(status_code=400, detail="STUDENT users need a linked student_id.")
     if body.role == "FACULTY" and not body.faculty_id:
         raise HTTPException(status_code=400, detail="FACULTY users need a linked faculty_id.")
+    if not body.display_name:
+        body.display_name = body.user_id
+    explicit_password = bool(body.password)
+    password = body.password or _default_password(body)
     try:
         users.create_user(
-            body.user_id, body.password, body.role,
+            body.user_id, password, body.role,
             student_id=body.student_id, faculty_id=body.faculty_id,
+            display_name=body.display_name,
+            must_change_password=not explicit_password,
         )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -112,7 +162,13 @@ def create_user(
         user.user_id, user.role, "users:create",
         resource=body.user_id, detail=f"role={body.role}",
     )
-    return {"created": body.user_id, "role": body.role}
+    return {
+        "created": body.user_id,
+        "role": body.role,
+        "display_name": body.display_name,
+        "default_password": None if explicit_password else password,
+        "must_change_password": not explicit_password,
+    }
 
 
 @router.patch("/users/{user_id}")
@@ -127,23 +183,39 @@ def update_user(
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
     _guard_super_admin(user, target["role"])
-    _guard_faculty_scope(user, target["role"])
     if body.role:
         _guard_super_admin(user, body.role)
-        _guard_faculty_scope(user, body.role)
+    # Blank password = reset to the deterministic role default.
+    reset_default = body.password == ""
+    new_password = (
+        _default_password_for(
+            target["role"], target["user_id"],
+            target.get("student_id"), target.get("faculty_id"),
+        )
+        if reset_default
+        else body.password
+    )
     if not users.update_user(
         user_id, role=body.role, is_active=body.is_active,
         student_id=body.student_id, faculty_id=body.faculty_id,
-        password=body.password,
+        password=new_password, display_name=body.display_name,
     ):
         raise HTTPException(status_code=404, detail="User not found")
     audit.audit(
         user.user_id, user.role, "users:update",
         resource=user_id,
         detail=f"fields={', '.join(k for k, v in body.model_dump(exclude={'password'}).items() if v is not None)}"
-        + (" +password" if body.password else ""),
+        + (" +password" if body.password is not None else ""),
     )
-    return {"updated": user_id}
+    return {
+        "updated": user_id,
+        # Returned only for a reset-to-default so the admin can share it once.
+        "default_password": _default_password_for(
+            target["role"], target["user_id"],
+            target.get("student_id"), target.get("faculty_id"),
+        ) if reset_default else None,
+        "must_change_password": body.password is not None,
+    }
 
 
 @router.get("/audit")

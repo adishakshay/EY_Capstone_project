@@ -1,11 +1,10 @@
-"""Authentication: bcrypt login against the existing users table, JWT issue.
+"""Authentication: bcrypt login against the EDUNEX account catalog, JWT issue.
 
 The backend is the security boundary:
   * POST /api/auth/login verifies bcrypt password hashes stored in
-    smart_education.education.users (the same table the existing smart-edu
-    app uses — no duplicate user store).
+    edunex_users.accounts.users — the dedicated application user catalog
+    (role, user ID, password hash, display name, links).
   * Every protected endpoint resolves the caller from the signed JWT
-    (never from request arguments) via `get_current_user`.
   * Constant-style errors keep unknown user / wrong password / inactive
     indistinguishable; brute-force lockout applies after repeated failures.
 """
@@ -53,20 +52,26 @@ class CurrentUser:
     role: str
     student_id: str | None = None
     faculty_id: str | None = None
+    display_name: str | None = None
+    must_change_password: bool = False
 
 
 def _login_lookup(user_id: str) -> dict[str, Any] | None:
-    """Fetch a login row from the users table (parameterised)."""
+    """Fetch a login row from the account catalog (parameterised)."""
     from app.core import db
 
     rows = db.execute(
-        "SELECT user_id, password_hash, upper(role), student_id, faculty_id, is_active "
-        "FROM smart_education.education.users WHERE user_id = ?",
+        "SELECT user_id, password_hash, upper(role), student_id, faculty_id, "
+        "display_name, must_change_password, is_active "
+        "FROM edunex_users.accounts.users WHERE user_id = ?",
         (user_id,),
     )
     if not rows:
         return None
-    keys = ("user_id", "password_hash", "role", "student_id", "faculty_id", "is_active")
+    keys = (
+        "user_id", "password_hash", "role", "student_id", "faculty_id",
+        "display_name", "must_change_password", "is_active",
+    )
     return dict(zip(keys, rows[0]))
 
 
@@ -102,6 +107,8 @@ def create_token(user: CurrentUser) -> str:
         "role": user.role,
         "student_id": user.student_id,
         "faculty_id": user.faculty_id,
+        "display_name": user.display_name,
+        "must_change_password": bool(user.must_change_password),
         "iat": now,
         "exp": now + s.jwt_expire_minutes * 60,
     }
@@ -118,7 +125,13 @@ def authenticate(user_id: str, password: str) -> dict[str, Any]:
         raise AccountLocked()
 
     record = _login_lookup(user_id) or {}
-    ok = bool(record) and record.get("is_active") is True and _password_matches(password, record)
+    # Boolean columns may arrive as real bools (SQL connector) or as the
+    # strings "true"/"false" (Statement Execution API) — normalise both.
+    ok = (
+        bool(record)
+        and str(record.get("is_active")).lower() == "true"
+        and _password_matches(password, record)
+    )
     if not ok:
         record_failed_attempt(user_id)
         raise InvalidCredentials()
@@ -178,6 +191,8 @@ def get_current_user(
         role=str(payload.get("role") or "").upper(),
         student_id=payload.get("student_id"),
         faculty_id=payload.get("faculty_id"),
+        display_name=payload.get("display_name"),
+        must_change_password=bool(payload.get("must_change_password")),
     )
     request.state.user = user  # for structured request logging
     return user

@@ -80,6 +80,7 @@ from app.api import (  # noqa: E402
     auth,
     dashboard,
     ingestion,
+    materials,
     operations,
     pipelines,
 )
@@ -92,6 +93,7 @@ from app.api import (  # noqa: E402
 app.include_router(auth.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(operations.router, prefix="/api")
+app.include_router(materials.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
 app.include_router(ingestion.router, prefix="/api")
 app.include_router(pipelines.router, prefix="/api")

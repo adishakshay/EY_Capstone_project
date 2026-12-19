@@ -57,6 +57,38 @@ def _enrolled_students(course_id: str) -> set[str]:
     return {str(r[0]).upper() for r in rows}
 
 
+@router.get("/my/courses")
+def my_courses(
+    user: CurrentUser = Depends(require_permission("dashboard:read")),
+) -> dict:
+    """Courses relevant to the caller, for course dropdowns in the UI.
+
+    STUDENT -> enrolled courses; FACULTY -> courses they teach;
+    ADMIN/SUPER_ADMIN -> all active courses. Mirrors the server-side
+    write scoping so the form only offers courses the role may write.
+    """
+    from app.core import db
+
+    if user.role == "STUDENT" and user.student_id:
+        rows = db.execute(
+            "SELECT DISTINCT course_id FROM smart_education.education.silver_enrollments "
+            "WHERE upper(student_id) = upper(?) AND course_id IS NOT NULL ORDER BY course_id",
+            (user.student_id,),
+        )
+    elif user.role == "FACULTY" and user.faculty_id:
+        rows = db.execute(
+            "SELECT DISTINCT course_id FROM smart_education.education.silver_enrollments "
+            "WHERE upper(faculty_id) = upper(?) AND course_id IS NOT NULL ORDER BY course_id",
+            (user.faculty_id,),
+        )
+    else:
+        rows = db.execute(
+            "SELECT course_id FROM smart_education.education.silver_courses "
+            "WHERE course_id IS NOT NULL ORDER BY course_id"
+        )
+    return {"courses": [str(r[0]) for r in rows if r[0]]}
+
+
 # ------------------------------------------------------------------ attendance
 @router.get("/attendance")
 def list_attendance(

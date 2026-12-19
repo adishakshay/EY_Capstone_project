@@ -18,6 +18,9 @@ Databricks App container or locally with .env set):
     python -m scripts.seed_users --dry-run  # show what would be created
 
 Sample credentials (also in the README):
+    admin@edunex.com / Admin@1234        (ADMIN — prefilled on the login page)
+    faculty1@edunex.com / Faculty@1234   (FACULTY — linked to FAC001)
+    student001@edunex.com / Student@1234 (STUDENT — linked to STU0001)
     superadmin1 / edunexSuperAdmin1!   superadmin2 / edunexSuperAdmin2!
     superadmin3 / edunexSuperAdmin3!
     admin1 / edunexAdmin1!             admin2 / edunexAdmin2!   admin3 / edunexAdmin3!
@@ -33,6 +36,12 @@ from app.core import db
 from app.repositories import users
 
 SAMPLE_USERS: list[dict] = [
+    # Primary demo accounts — prefilled on the login page by role.
+    {"user_id": "admin@edunex.com", "password": "Admin@1234", "role": "ADMIN"},
+    {"user_id": "faculty1@edunex.com", "password": "Faculty@1234", "role": "FACULTY",
+     "faculty_id": "FAC001"},
+    {"user_id": "student001@edunex.com", "password": "Student@1234", "role": "STUDENT",
+     "student_id": "STU0001"},
     {"user_id": "superadmin1", "password": "edunexSuperAdmin1!", "role": "SUPER_ADMIN"},
     {"user_id": "superadmin2", "password": "edunexSuperAdmin2!", "role": "SUPER_ADMIN"},
     {"user_id": "superadmin3", "password": "edunexSuperAdmin3!", "role": "SUPER_ADMIN"},
@@ -73,11 +82,12 @@ def main() -> int:
         if users.get_user(u["user_id"]):
             skipped.append(u["user_id"])
             continue
-        link = {}
-        if u["role"] == "FACULTY":
-            link["faculty_id"] = faculty_ids.pop(0)
-        elif u["role"] == "STUDENT":
-            link["student_id"] = student_ids.pop(0)
+        link = {k: u[k] for k in ("student_id", "faculty_id") if u.get(k)}
+        if not link:
+            if u["role"] == "FACULTY":
+                link["faculty_id"] = faculty_ids.pop(0)
+            elif u["role"] == "STUDENT":
+                link["student_id"] = student_ids.pop(0)
         print(f"+ {u['user_id']:<12} {u['role']:<12} {link or '-'}")
         created.append(u["user_id"])
         if not dry_run:

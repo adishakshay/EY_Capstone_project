@@ -1,12 +1,11 @@
-"""User management repository over the existing users table.
+"""User management repository over the EDUNEX account catalog.
 
-smart_education.education.users already stores the platform logins
-(user_id, password_hash, role, student_id, faculty_id, is_active).
-    The users table stores roles lowercase (delta CHECK constraint:
-    role IN ('student','faculty','admin')); EDUNEX normalises to
-    uppercase (SUPER_ADMIN / ADMIN / FACULTY / STUDENT) on read via
-    upper(role) in the security layer. Only SUPER_ADMIN may manage
-    SUPER_ADMIN accounts (enforced in the API layer).
+edunex_users.accounts.users is the dedicated application user catalog
+(user_id, display_name, role, password_hash, student_id, faculty_id,
+is_active, must_change_password).
+    Roles are stored lowercase and normalised to uppercase (SUPER_ADMIN /
+    ADMIN / FACULTY / STUDENT) on read via upper(role). Only SUPER_ADMIN
+    may manage SUPER_ADMIN accounts (enforced in the API layer).
 """
 
 from __future__ import annotations
@@ -16,22 +15,30 @@ from datetime import datetime, timezone
 from app.core import db
 from app.core.security import hash_password
 
-USER_COLUMNS = ("user_id", "role", "student_id", "faculty_id", "is_active", "created_at")
+USERS_TABLE = "edunex_users.accounts.users"
+USER_COLUMNS = (
+    "user_id", "role", "student_id", "faculty_id", "is_active",
+    "created_at", "display_name",
+)
 
 
 def list_users(search: str = "", role: str = "") -> list[dict]:
     where = []
     params: list = []
     if search:
-        where.append("(lower(user_id) LIKE ? OR lower(coalesce(student_id, '')) LIKE ? OR lower(coalesce(faculty_id, '')) LIKE ?)")
+        where.append(
+            "(lower(user_id) LIKE ? OR lower(coalesce(display_name, '')) LIKE ? "
+            "OR lower(coalesce(student_id, '')) LIKE ? OR lower(coalesce(faculty_id, '')) LIKE ?)"
+        )
         like = f"%{search.lower()}%"
-        params.extend([like, like, like])
+        params.extend([like, like, like, like])
     if role:
         where.append("upper(role) = ?")
         params.append(role.upper())
     sql = (
-        "SELECT user_id, upper(role), student_id, faculty_id, is_active, created_at "
-        "FROM smart_education.education.users"
+        "SELECT user_id, upper(role), student_id, faculty_id, is_active, "
+        "created_at, display_name "
+        f"FROM {USERS_TABLE}"
     )
     if where:
         sql += " WHERE " + " AND ".join(where)
@@ -47,8 +54,9 @@ def list_users(search: str = "", role: str = "") -> list[dict]:
 
 def get_user(user_id: str) -> dict | None:
     rows = db.execute(
-        "SELECT user_id, upper(role), student_id, faculty_id, is_active, created_at "
-        "FROM smart_education.education.users WHERE user_id = ?",
+        "SELECT user_id, upper(role), student_id, faculty_id, is_active, "
+        "created_at, display_name "
+        f"FROM {USERS_TABLE} WHERE user_id = ?",
         (user_id,),
     )
     return dict(zip(USER_COLUMNS, rows[0])) if rows else None
@@ -60,16 +68,32 @@ def create_user(
     role: str,
     student_id: str | None = None,
     faculty_id: str | None = None,
+    display_name: str | None = None,
+    must_change_password: bool = False,
 ) -> None:
     if get_user(user_id):
         raise ValueError(f"User '{user_id}' already exists")
+    now = datetime.now(timezone.utc)
     db.execute(
-        "INSERT INTO smart_education.education.users "
-        "(user_id, password_hash, role, student_id, faculty_id, is_active, created_at) "
-        "VALUES (?, ?, ?, ?, ?, true, ?)",
+        f"INSERT INTO {USERS_TABLE} "
+        "(user_id, password_hash, role, student_id, faculty_id, is_active, "
+        "must_change_password, display_name, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, true, ?, ?, ?, ?)",
         (user_id, hash_password(password), role.lower(), student_id, faculty_id,
-         datetime.now(timezone.utc)),
+         bool(must_change_password), display_name, now, now),
     )
+
+
+def set_password(user_id: str, password_hash: str,
+                 must_change_password: bool = False) -> bool:
+    """Write a pre-hashed password (self-service change or admin reset)."""
+    db.execute(
+        f"UPDATE {USERS_TABLE} SET password_hash = ?, must_change_password = ?, "
+        "updated_at = ? WHERE user_id = ?",
+        (password_hash, bool(must_change_password),
+         datetime.now(timezone.utc), user_id),
+    )
+    return True
 
 
 def update_user(
@@ -79,6 +103,7 @@ def update_user(
     student_id: str | None = None,
     faculty_id: str | None = None,
     password: str | None = None,
+    display_name: str | None = None,
 ) -> bool:
     """Update selected fields; returns False when the user does not exist."""
     if not get_user(user_id):
@@ -99,11 +124,18 @@ def update_user(
     if password:
         sets.append("password_hash = ?")
         params.append(hash_password(password))
+        sets.append("must_change_password = ?")
+        params.append(True)
+    if display_name is not None:
+        sets.append("display_name = ?")
+        params.append(display_name)
     if not sets:
         return True
+    sets.append("updated_at = ?")
+    params.append(datetime.now(timezone.utc))
     params.append(user_id)
     db.execute(
-        f"UPDATE smart_education.education.users SET {', '.join(sets)} WHERE user_id = ?",
+        f"UPDATE {USERS_TABLE} SET {', '.join(sets)} WHERE user_id = ?",
         tuple(params),
     )
     return True

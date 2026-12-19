@@ -91,7 +91,6 @@ def update_log(batch_id: str, **fields: Any) -> None:
         return
     sets = ", ".join(f"{c} = ?" for c in cols)
     params = [fields[c] for c in cols]
-    params.append(batch_id)
     db.execute(
         f"UPDATE smart_education.education.app_ingestion_log "
         f"SET {sets}, updated_at = ? WHERE batch_id = ?",
