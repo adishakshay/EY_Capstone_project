@@ -1,0 +1,12 @@
+# Build artifacts & dependencies (never commit)
+node_modules/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local environment / secrets (never commit credentials)
+.env
+*.local

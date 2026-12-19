@@ -21,6 +21,8 @@ const UploadCenterPage = lazy(() => import("@/pages/UploadCenterPage"))
 const IngestionHistoryPage = lazy(() => import("@/pages/IngestionHistoryPage"))
 const PipelinePage = lazy(() => import("@/pages/PipelinePage"))
 const LearningAssistantPage = lazy(() => import("@/pages/LearningAssistantPage"))
+const StudentPerformanceAssistantPage = lazy(() => import("@/pages/StudentPerformanceAssistantPage"))
+const FacultyAssistantPage = lazy(() => import("@/pages/FacultyAssistantPage"))
 const GenieAnalyticsPage = lazy(() => import("@/pages/GenieAnalyticsPage"))
 const UsersPage = lazy(() => import("@/pages/UsersPage"))
 const AuditPage = lazy(() => import("@/pages/AuditPage"))
@@ -73,6 +75,8 @@ export default function App() {
           <Route path="ingestion-history" element={<IngestionHistoryPage />} />
           <Route path="pipeline" element={<PipelinePage />} />
           <Route path="assistant" element={<LearningAssistantPage />} />
+          <Route path="performance-assistant" element={<StudentPerformanceAssistantPage />} />
+          <Route path="faculty-assistant" element={<FacultyAssistantPage />} />
           <Route path="genie" element={<GenieAnalyticsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="audit" element={<AuditPage />} />

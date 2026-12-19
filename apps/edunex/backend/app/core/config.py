@@ -59,6 +59,19 @@ class Settings:
             "EDUNEX_GENIE_SPACE_ID", "01f1fab032e01b808cc4eaaa16ce53fc"
         )
 
+        # --- AI assistants (student performance / faculty teaching) --------
+        # Institutional attendance target (%) used for the "how many more
+        # classes do I need" math. Always computed in backend code from
+        # real attendance rows — never by the LLM. Configurable per env.
+        self.attendance_target: float = float(
+            os.environ.get("EDUNEX_ATTENDANCE_TARGET", "75")
+        )
+        # Sliding-window rate limit for the assistant chat endpoints
+        # (requests per user per 60s window).
+        self.assistant_rate_limit: int = int(
+            os.environ.get("EDUNEX_ASSISTANT_RATE_LIMIT", "12")
+        )
+
         # --- App --------------------------------------------------------------
         self.cors_origins: list[str] = [
             o.strip()

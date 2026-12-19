@@ -77,6 +77,7 @@ from app.api import (  # noqa: E402
     admin,
     ai,
     analytics,
+    assistant,
     auth,
     dashboard,
     ingestion,
@@ -99,6 +100,8 @@ app.include_router(ingestion.router, prefix="/api")
 app.include_router(pipelines.router, prefix="/api")
 app.include_router(ai.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(assistant.student_router, prefix="/api")
+app.include_router(assistant.faculty_router, prefix="/api")
 app.include_router(academics.router, prefix="/api")
 
 

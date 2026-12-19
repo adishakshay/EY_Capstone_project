@@ -1,21 +1,22 @@
 import { useState } from "react"
 import { Link, NavLink, Outlet } from "react-router-dom"
 import {
-  BarChart3, BookOpenCheck, BrainCircuit, CalendarCheck, ClipboardCheck,
+  BarChart3, BookOpenCheck, Bot, BrainCircuit, CalendarCheck, ClipboardCheck,
   FileSpreadsheet, FileText, GraduationCap, KeyRound, LayoutDashboard, LineChart,
-  LogOut, Menu, School, Settings, ShieldCheck, Sparkles, Users,
+  LogOut, Menu, School, Settings, ShieldCheck, Sparkles, Target, Users,
   ClipboardList, History, FlaskConical, UserCheck, X,
 } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { Badge } from "@/components/ui"
 import { cn } from "@/lib/utils"
 
-/** Sidebar item definition: permission gates the entry. */
+/** Sidebar item definition: permission and/or role gate the entry. */
 interface NavItem {
   to: string
   label: string
   icon: React.ComponentType<{ className?: string }>
   permission?: string
+  roles?: Array<"SUPER_ADMIN" | "ADMIN" | "FACULTY" | "STUDENT">
 }
 
 const NAV: Array<{ section: string; items: NavItem[] }> = [
@@ -45,7 +46,9 @@ const NAV: Array<{ section: string; items: NavItem[] }> = [
     section: "Intelligence",
     items: [
       { to: "/analytics", label: "Learning Analytics", icon: LineChart, permission: "analytics:read" },
+      { to: "/performance-assistant", label: "AI Performance Assistant", icon: Target, roles: ["STUDENT"] },
       { to: "/assistant", label: "AI Learning Assistant", icon: Sparkles, permission: "ai:ask" },
+      { to: "/faculty-assistant", label: "AI Faculty Assistant", icon: Bot, roles: ["FACULTY"] },
       { to: "/genie", label: "AI Analytics Assistant", icon: BrainCircuit, permission: "genie:ask" },
     ],
   },
@@ -99,7 +102,11 @@ export default function Layout() {
 
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           {NAV.map((group) => {
-            const items = group.items.filter((i) => !i.permission || user?.permissions.includes(i.permission))
+            const items = group.items.filter(
+              (i) =>
+                (!i.permission || user?.permissions.includes(i.permission)) &&
+                (!i.roles || (user?.role ? i.roles.includes(user.role) : false)),
+            )
             if (!items.length) return null
             return (
               <div key={group.section} className="mb-5">
