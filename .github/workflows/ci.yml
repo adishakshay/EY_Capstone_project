@@ -307,10 +307,27 @@ jobs:
           databricks apps get "$DATABRICKS_APP_NAME" > /dev/null
           echo "Using existing Databricks App: $DATABRICKS_APP_NAME"
 
-      - name: Deploy application to Databricks Apps
+      - name: Sync validated source to Databricks workspace (CI directory)
+        run: |
+          mkdir -p staging
+          unzip -q apps/edunex/edunex-app.zip -d staging/edunex
+          databricks sync staging/edunex \
+            "/Workspace/Users/${DATABRICKS_CLIENT_ID}/edunex-ci/source-${GITHUB_SHA}" --full
+          echo "Workspace source synced for commit ${GITHUB_SHA}"
+
+      - name: Ensure target app is RUNNING (start if stopped)
+        run: |
+          STATE=$(databricks apps get "$DATABRICKS_APP_NAME" -o json \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['app_status']['state'])")
+          if [ "$STATE" != "RUNNING" ]; then
+            echo "App state is $STATE — starting app"
+            databricks apps start "$DATABRICKS_APP_NAME" --timeout 10m
+          fi
+
+      - name: Deploy application to Databricks Apps (existing app — workspace snapshot source)
         run: |
           databricks apps deploy "$DATABRICKS_APP_NAME" \
-            --source-code-path apps/edunex \
+            --source-code-path "/Workspace/Users/${DATABRICKS_CLIENT_ID}/edunex-ci/source-${GITHUB_SHA}" \
             --mode SNAPSHOT
 
       - name: Wait for deployment, verify status, health check
