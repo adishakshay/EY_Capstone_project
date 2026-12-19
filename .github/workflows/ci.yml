@@ -171,24 +171,7 @@ jobs:
           pip-audit -r apps/edunex/requirements.txt -f json -o security-reports/pip-audit.json --progress-spinner off 2>&1 | tee security-reports/pip-audit.log
           rc=${PIPESTATUS[0]}
           set -e
-          if [ $rc -ne 0 ] && [ -f security-reports/pip-audit.json ]; then
-            python3 - <<'PY'
-            import json
-            try:
-                data = json.load(open("security-reports/pip-audit.json"))
-            except Exception:
-                raise SystemExit(0)
-            for dep in data.get("dependencies", []):
-                for v in dep.get("vulns", []):
-                    fix = ",".join(v.get("fix_versions", []) or []) or "none listed"
-                    print(f"::error::[pip] {dep.get('name')}=={dep.get('version')} — {v.get('id')} (fix: {fix})")
-            PY
-          fi
-          if [ $rc -ne 0 ] && [ -s security-reports/pip-audit.log ]; then
-            tail -n 25 security-reports/pip-audit.log | while IFS= read -r ln; do
-              [ -n "$ln" ] && echo "::error::[pip-audit] ${ln:0:250}"
-            done
-          fi
+          python3 scripts/pip_audit_report.py --json security-reports/pip-audit.json --log security-reports/pip-audit.log
           exit $rc
 
       - name: Upload security reports
