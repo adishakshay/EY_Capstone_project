@@ -7,6 +7,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Databricks CLI sync state (never commit)
+.databricks/
+
 # Local environment / secrets (never commit credentials)
 .env
 *.local
