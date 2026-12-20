@@ -6,7 +6,7 @@ not supplied at creation time a deterministic default is derived —
 Student<student_id>@1234 for students, Faculty<faculty_id>@1234 for
 faculty — and the account is flagged must_change_password. Only
 SUPER_ADMIN may manage SUPER_ADMIN accounts; admins cannot disable
-themselves.
+or delete themselves.
 """
 
 from __future__ import annotations
@@ -210,6 +210,33 @@ def update_user(
         "updated": user_id,
         "must_change_password": body.password is not None,
     }
+
+
+@router.delete("/users/{user_id}")
+def delete_user(
+    user_id: str,
+    user: CurrentUser = Depends(require_permission("users:manage")),
+) -> dict:
+    """Permanently remove a user account (sign-in access only).
+
+    Academic records keyed by student_id/faculty_id are kept. Admins
+    cannot delete themselves; only SUPER_ADMIN may delete SUPER_ADMIN
+    accounts (same guard as every other user-management operation).
+    """
+    if user_id == user.user_id:
+        raise HTTPException(
+            status_code=400, detail="You cannot delete your own account."
+        )
+    target = users.get_user(user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    _guard_super_admin(user, target["role"])
+    users.delete_user(user_id)
+    audit.audit(
+        user.user_id, user.role, "users:delete",
+        resource=user_id, detail=f"role={target['role']}",
+    )
+    return {"deleted": user_id}
 
 
 @router.get("/audit")

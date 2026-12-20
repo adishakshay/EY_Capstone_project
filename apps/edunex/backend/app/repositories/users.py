@@ -139,3 +139,18 @@ def update_user(
         tuple(params),
     )
     return True
+
+
+def delete_user(user_id: str) -> bool:
+    """Remove an account row; returns False when the user does not exist.
+
+    Deleting an account removes sign-in access only — academic records
+    (students/faculty datasets) are keyed by student_id/faculty_id and stay.
+    """
+    if not get_user(user_id):
+        return False
+    db.execute(
+        f"DELETE FROM {USERS_TABLE} WHERE user_id = ?",
+        (user_id,),
+    )
+    return True

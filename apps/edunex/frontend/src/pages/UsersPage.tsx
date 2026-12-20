@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { KeyRound, Plus, UserPlus } from "lucide-react"
+import { KeyRound, Plus, Trash2, UserPlus } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { ApiError, api } from "@/lib/api"
 import type { ManagedUser, Role } from "@/lib/types"
@@ -37,6 +37,8 @@ export default function UsersPage() {
   const [resetPassword, setResetPassword] = useState("")
   const [resetError, setResetError] = useState<string | null>(null)
   const [resetDone, setResetDone] = useState<"default" | "custom" | null>(null)
+  const [deleteFor, setDeleteFor] = useState<ManagedUser | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [form, setForm] = useState({
     user_id: "", password: "", role: "STUDENT" as Role,
     student_id: "", faculty_id: "", display_name: "",
@@ -89,6 +91,16 @@ export default function UsersPage() {
     mutationFn: ({ user_id, is_active }) =>
       api.patch(`/admin/users/${user_id}`, { is_active }),
     onSuccess: invalidate,
+  })
+
+  const remove = useMutation<unknown, ApiError, ManagedUser>({
+    mutationFn: (u) => api.del(`/admin/users/${u.user_id}`),
+    onSuccess: () => {
+      setDeleteFor(null)
+      setDeleteError(null)
+      invalidate()
+    },
+    onError: (err) => setDeleteError(err.messageText()),
   })
 
   const users = list.data?.users ?? []
@@ -182,6 +194,15 @@ export default function UsersPage() {
                           onClick={() => patch.mutate({ user_id: u.user_id, is_active: !u.is_active })}
                         >
                           {u.is_active ? "Disable" : "Enable"}
+                        </Button>
+                      )}
+                      {u.user_id !== me?.user_id && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => { setDeleteFor(u); setDeleteError(null) }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
                         </Button>
                       )}
                       <Button
@@ -382,6 +403,40 @@ export default function UsersPage() {
                   }}
                 >
                   Reset password
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </Modal>
+      )}
+
+      {deleteFor && (
+        <Modal open={!!deleteFor} onClose={() => { setDeleteFor(null); setDeleteError(null) }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Delete user — {deleteFor.display_name || deleteFor.user_id}</CardTitle>
+              <CardDescription>
+                Permanently remove the account {deleteFor.user_id} and its sign-in access.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                <p className="mb-1 font-medium">This cannot be undone.</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  The account row and password are deleted. Academic records linked to the
+                  student/faculty ID are kept. If you only want to block sign-in, cancel and
+                  use Disable instead.
+                </p>
+              </div>
+              {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => { setDeleteFor(null); setDeleteError(null) }}>Cancel</Button>
+                <Button
+                  variant="destructive"
+                  loading={remove.isPending}
+                  onClick={() => remove.mutate(deleteFor)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete permanently
                 </Button>
               </div>
             </CardContent>
