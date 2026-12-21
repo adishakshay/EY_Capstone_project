@@ -121,3 +121,5 @@ for rollback.
 
 `GET /health` reports config readiness; every request is logged as one
 structured JSON line (user, path, status, duration — no payloads, no PII).
+
+CI/CD Test
